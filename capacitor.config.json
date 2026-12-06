@@ -1,5 +1,1 @@
-{
-  "appId": "com.weldshop.attendance",
-  "appName": "Attendance Register",
-  "webDir": "www"
-}
+{ "appId": "com.weldshop.attendance", "appName": "Attendance Register", "webDir": "www" }

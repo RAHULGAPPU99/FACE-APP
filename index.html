@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Register</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2314181d'/%3E%3Cpath d='M32 6l6 20 20 6-20 6-6 20-6-20-20-6 20-6z' fill='%235cc8ff'/%3E%3C/svg%3E">
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#14181d;--card:#1d232b;--line:#2d3641;--tx:#e8edf2;--mut:#8f9ba8;--arc:#5cc8ff;--ok:#6fd08c;--bad:#ff7a6b;--hot:#ffb347}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}
+header{padding:14px 16px;border-bottom:3px solid var(--arc);display:flex;justify-content:space-between;align-items:center}
+h1{font-size:19px;margin:0}main{max-width:760px;margin:auto;padding:14px}
+nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1;padding:10px 4px;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:6px;font-size:15px}
+nav button.on{color:#06222f;background:var(--arc);border-color:var(--arc);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:10px;margin:4px 0 10px;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:6px;font-size:16px}
+label{font-size:13px;color:var(--mut)}
+button.b{padding:12px 16px;border:0;border-radius:6px;background:var(--arc);color:#06222f;font-weight:700;font-size:16px;width:100%}
+button.s{background:var(--line);color:var(--tx);width:auto;padding:8px 12px;font-size:14px}
+button.d{background:var(--bad);color:#2a0905;width:auto;padding:6px 10px;font-size:13px}
+video,canvas.pv{width:100%;max-height:300px;background:#000;border-radius:8px;transform:scaleX(-1)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--bad)}.hot{color:var(--hot)}
+.msg{padding:10px;border-radius:6px;margin:10px 0;background:var(--bg);border-left:4px solid var(--arc)}
+img.p{width:44px;height:44px;object-fit:cover;border-radius:4px;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.sc{overflow-x:auto}.hide{display:none}
+#lk{position:fixed;inset:0;background:rgba(10,12,15,.97);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}#lk.hide{display:none}
+#lk .card{width:100%;max-width:340px;margin:0}#lk input{text-align:center;letter-spacing:10px;font-size:22px}
+header button{background:none;border:1px solid var(--line);color:var(--tx);border-radius:6px;padding:4px 10px;font-size:15px}
+</style>
+</head>
+<body>
+<header><h1>🔥 Attendance Register <small class="mut">v4</small></h1><span><span class="mut" id="clock"></span> <button id="lockb" title="Lock">🔒</button></span></header>
+<div id="lk" class="hide"><div class="card"><b id="lt"></b><input id="pi" type="password" inputmode="numeric" maxlength="4" placeholder="••••"><input id="pi2" type="password" inputmode="numeric" maxlength="4" placeholder="Repeat PIN"><div id="lm" class="msg hide"></div><button class="b" id="pok">Unlock</button><br><br><button class="b s" style="width:100%" id="lcancel">Cancel</button></div></div>
+<main>
+<nav>
+<button data-t="att" class="on">Attendance</button><button data-t="wk">Workers</button><button data-t="rp">Report</button><button data-t="bk">Backup</button>
+</nav>
+
+<section id="att">
+ <div class="card">
+  <video id="v" autoplay playsinline muted></video>
+  <div id="st" class="msg">Loading face models...</div>
+  <button class="b" id="mark">Scan face to mark attendance</button>
+  <p class="mut">First scan = IN. Next scan = OUT.</p>
+ </div>
+ <div class="card"><b>Today's attendance</b><div id="today"></div></div>
+</section>
+
+<section id="wk" class="hide">
+ <div class="card">
+  <b>Add new worker</b><br>
+  <video id="v2" autoplay playsinline muted></video>
+  <p class="mut">Worker should look straight at the camera while saving.</p>
+  <label>Name</label><input id="wn">
+  <label>Daily wage (₹)</label><input id="ww" type="number" inputmode="numeric">
+  <label>Normal hours per day</label><input id="wh" type="number" value="8">
+  <label>Overtime rate (1.5 = 1.5x hourly rate)</label><input id="wo" type="number" step="0.1" value="1">
+  <label><input type="checkbox" id="wskip" style="width:auto;margin-right:8px">Save without face for now (add it later with the Face button)</label><br><br>
+  <button class="b" id="addw">Capture face and save</button>
+  <div id="wmsg" class="msg hide"></div>
+ </div>
+ <div class="card"><b>Worker list</b><div id="wl"></div></div>
+</section>
+
+<section id="rp" class="hide">
+ <div class="card">
+  <label>Month</label><input type="month" id="mon">
+  <div class="sc"><table id="tb"></table></div>
+  <button class="b" style="margin-top:12px" id="csv">Download CSV</button>
+ </div>
+ <div class="card"><b>Advance</b>
+  <label>Worker</label><select id="as"></select>
+  <label>Amount (₹)</label><input id="aa" type="number" inputmode="numeric">
+  <label>Note</label><input id="an">
+  <button class="b" id="adda">Save advance</button>
+ </div>
+ <div class="card"><b>Attendance proof (this month)</b><div id="pf"></div></div>
+</section>
+
+<section id="bk" class="hide">
+ <div class="card"><b>Shop settings</b>
+  <label>Shop name (printed on salary slips)</label><input id="shop">
+  <button class="b" id="saveshop">Save shop name</button><br><br>
+  <button class="b s" style="width:100%" id="chpin">Change owner PIN</button>
+  <p class="mut">Attendance tab is open for workers. Workers, Report and Backup need the owner PIN. App locks after 5 minutes or when you leave it. If you forget the PIN, the only way is clearing app data, which deletes everything, so keep backups.</p>
+ </div>
+ <div class="card"><b>Backup</b>
+  <p class="mut">Data is stored only in this phone/browser. Take a backup once a week.</p>
+  <button class="b" id="exp">Download backup</button><br><br>
+  <input type="file" id="imp" accept=".json">
+ </div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+<script>
+const $=id=>document.getElementById(id), MODEL="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/";
+let S={workers:[],logs:[],adv:[]}, ready=false, why="";
+/* ---------- storage (IndexedDB) ---------- */
+let db;const idb=new Promise((res,rej)=>{const r=indexedDB.open("hazri",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv")};r.onsuccess=()=>res(r.result);r.onerror=rej});
+const kv=async(m,k,v)=>{const d=await idb;return new Promise((res,rej)=>{const q=d.transaction("kv",m==="get"?"readonly":"readwrite").objectStore("kv")[m==="get"?"get":"put"](...(m==="get"?[k]:[v,k]));q.onsuccess=()=>res(q.result);q.onerror=rej})};
+const save=()=>kv("set","state",S);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+/* ---------- helpers ---------- */
+const money=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+const tm=t=>new Date(t).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const hrs=l=>l.out?(l.out-l.in)/36e5:0;
+const W=id=>S.workers.find(w=>w.id===id);
+setInterval(()=>$("clock").textContent=new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),1000);
+/* ---------- tabs ---------- */
+function show(t){
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===t));
+ ["att","wk","rp","bk"].forEach(k=>$(k).classList.toggle("hide",k!==t));render()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>b.dataset.t==="att"?show("att"):need(()=>show(b.dataset.t)));
+/* ---------- owner PIN lock ---------- */
+let unlocked=false,last=0,pinHash=null,lockCb=null;
+const sha=async p=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("hz1"+p)))].map(b=>b.toString(16).padStart(2,"0")).join("");
+const touch=()=>last=Date.now();
+function need(cb){if(unlocked){touch();return cb()}
+ lockCb=cb;$("lk").classList.remove("hide");$("pi").value=$("pi2").value="";$("lm").classList.add("hide");
+ $("pi2").classList.toggle("hide",!!pinHash);$("lt").textContent=pinHash?"Enter owner PIN":"Set a 4-digit owner PIN";$("pi").focus()}
+const lerr=t=>{$("lm").textContent=t;$("lm").classList.remove("hide")};
+$("pok").onclick=async()=>{const p=$("pi").value;if(!/^\d{4}$/.test(p))return lerr("PIN must be 4 digits");
+ if(!pinHash){if(p!==$("pi2").value)return lerr("PINs do not match");pinHash=await sha(p);await kv("set","pin",pinHash)}
+ else if(await sha(p)!==pinHash)return lerr("Wrong PIN");
+ unlocked=true;touch();$("lk").classList.add("hide");const c=lockCb;lockCb=null;c&&c()};
+$("lcancel").onclick=()=>{$("lk").classList.add("hide");lockCb=null};
+function lockNow(){unlocked=false;$("lk").classList.add("hide");show("att")}
+$("lockb").onclick=lockNow;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)lockNow()});
+setInterval(()=>{if(unlocked&&Date.now()-last>300000)lockNow()},10000);
+document.addEventListener("click",()=>{if(unlocked)touch()});
+$("saveshop").onclick=async()=>{S.shop=$("shop").value.trim();await save();alert("Saved")};
+$("chpin").onclick=async()=>{const p=prompt("New 4-digit PIN");if(p===null)return;if(!/^\d{4}$/.test(p))return alert("PIN must be 4 digits");pinHash=await sha(p);await kv("set","pin",pinHash);alert("PIN changed")};
+/* ---------- camera + face ---------- */
+async function loadModels(){
+ if(ready)return;
+ if(typeof faceapi==="undefined"){$("st").textContent="Face library not loaded. Check internet and reopen the app.";return}
+ try{
+  $("st").textContent="Loading face models...";
+  try{await faceapi.tf.setBackend("webgl")}catch(e){await faceapi.tf.setBackend("cpu")}
+  await faceapi.tf.ready();
+  await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL),faceapi.nets.faceLandmark68Net.loadFromUri(MODEL),faceapi.nets.faceRecognitionNet.loadFromUri(MODEL)]);
+  ready=true;$("st").textContent="Ready. Stand in front of the camera.";
+ }catch(e){$("st").textContent="Face models failed to load: "+(e.message||e)+". Check internet."}
+}
+async function init(){
+ S=(await kv("get","state"))||S;pinHash=(await kv("get","pin"))||null;render();
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640}});
+  $("v").srcObject=st;$("v2").srcObject=st;
+ }catch(e){$("st").textContent="Please allow camera access (HTTPS link required)."}
+ await loadModels();
+}
+const cam=()=>$("wk").classList.contains("hide")?$("v"):$("v2");
+async function scan(){
+ const v=cam();
+ if(!ready){why="face models not loaded";return null}
+ if(v.readyState<2||!v.videoWidth){why="camera not giving video (allow camera, then open Attendance tab once)";return null}
+ try{
+  const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.4})).withFaceLandmarks().withFaceDescriptor();
+  if(!r)why="no face found in camera";
+  return r||null;
+ }catch(e){why="detector error: "+(e.message||e);return null}
+}
+function snap(){const c=document.createElement("canvas");c.width=160;c.height=120;c.getContext("2d").drawImage(cam(),0,0,160,120);return c.toDataURL("image/jpeg",.6)}
+async function capture(){
+ if(!ready)await loadModels();
+ if(!ready)return null;
+ const ds=[];
+ for(let i=0;i<4;i++){const r=await scan();if(r)ds.push(Array.from(r.descriptor));await new Promise(x=>setTimeout(x,400))}
+ return ds.length>=2?{ds,face:snap()}:null;
+}
+function match(desc){
+ let best=null,bd=9;
+ S.workers.forEach(w=>(w.desc||[]).forEach(d=>{const x=faceapi.euclideanDistance(desc,new Float32Array(d));if(x<bd){bd=x;best=w}}));
+ return bd<0.5?best:null;
+}
+$("mark").onclick=async()=>{
+ if(!S.workers.length)return $("st").textContent="Add a worker in the Workers tab first.";
+ if(!ready){await loadModels();if(!ready)return}
+ $("st").textContent="Scanning...";
+ const r=await scan(); if(!r)return $("st").textContent="No face detected. Face the camera in good light and try again.";
+ const w=match(r.descriptor); if(!w)return $("st").textContent="Face not recognised. Please try again.";
+ const open=S.logs.find(l=>l.wid===w.id&&!l.out);
+ const photo=snap(), now=Date.now();
+ if(open){ if(now-open.in<60000)return $("st").textContent=w.name+": just checked IN, wait 1 minute before OUT.";
+  open.out=now;open.pout=photo;$("st").innerHTML=`<b>${w.name}</b> OUT ${tm(now)} · ${hrs(open).toFixed(2)} hrs`;
+ } else {S.logs.push({id:uid(),wid:w.id,in:now,out:null,pin:photo,pout:null});$("st").innerHTML=`<b>${w.name}</b> IN ${tm(now)}`}
+ await save();render();
+};
+/* ---------- workers ---------- */
+const wmsg=t=>{$("wmsg").classList.remove("hide");$("wmsg").textContent=t};
+$("addw").onclick=async()=>{
+ try{
+  const n=$("wn").value.trim(),wg=+$("ww").value;if(!n||!wg)return wmsg("Enter name and daily wage.");
+  let f=null;
+  if(!$("wskip").checked){
+   wmsg("Capturing face... look straight at the camera");f=await capture();
+   if(!f)return wmsg("Face not captured ["+why+"]. Fix that and try again, or tick 'Save without face' and add the face later.");
+  }
+  S.workers.push({id:uid(),name:n,wage:wg,hrs:+$("wh").value||8,ot:+$("wo").value||1,desc:f?f.ds:[],face:f?f.face:""});
+  await save();["wn","ww"].forEach(i=>$(i).value="");$("wskip").checked=false;wmsg("Saved ✔");render();
+ }catch(e){wmsg("Error: "+(e.message||e))}
+};
+async function enrol(id){
+ try{
+  const w=W(id);wmsg("Capturing face for "+w.name+"... look straight at the camera");
+  window.scrollTo(0,0);const f=await capture();
+  if(!f)return wmsg("Face not captured ["+why+"]. Try again.");
+  w.desc=f.ds;w.face=f.face;await save();wmsg("Face saved for "+w.name+" ✔");render();
+ }catch(e){wmsg("Error: "+(e.message||e))}
+}
+async function delW(id){if(!confirm("Delete this worker? Their attendance and advances will be deleted too."))return;S.workers=S.workers.filter(w=>w.id!==id);S.logs=S.logs.filter(l=>l.wid!==id);S.adv=S.adv.filter(a=>a.wid!==id);await save();render()}
+/* ---------- salary ---------- */
+function calc(w,mon){
+ const ls=S.logs.filter(l=>l.wid===w.id&&l.out&&dkey(l.in).startsWith(mon));
+ const byDay={};ls.forEach(l=>byDay[dkey(l.in)]=(byDay[dkey(l.in)]||0)+hrs(l));
+ const rate=w.wage/w.hrs; let pay=0,tot=0,ot=0;
+ Object.values(byDay).forEach(h=>{tot+=h;const n=Math.min(h,w.hrs),o=Math.max(0,h-w.hrs);ot+=o;pay+=n*rate+o*rate*w.ot});
+ const adv=S.adv.filter(a=>a.wid===w.id&&a.date.startsWith(mon)).reduce((s,a)=>s+a.amt,0);
+ return{days:Object.keys(byDay).length,tot,ot,pay,adv,net:pay-adv};
+}
+$("adda").onclick=async()=>{const a=+$("aa").value;if(!a||!$("as").value)return;S.adv.push({id:uid(),wid:$("as").value,date:dkey(Date.now()),amt:a,note:$("an").value});$("aa").value=$("an").value="";await save();render()};
+$("mon").oninput=render;
+function rows(){const mon=$("mon").value;return S.workers.map(w=>({w,...calc(w,mon)}))}
+$("csv").onclick=()=>{const m=$("mon").value;let c="Name,Days,Hours,Overtime hours,Earned,Advance,Net\n"+rows().map(r=>[r.w.name,r.days,r.tot.toFixed(2),r.ot.toFixed(2),Math.round(r.pay),r.adv,Math.round(r.net)].join(",")).join("\n");dl(new Blob(["\ufeff"+c],{type:"text/csv"}),"report-"+m+".csv")};
+const dl=(b,n)=>saveFile(b,n);
+async function saveFile(blob,name){
+ const C=window.Capacitor,P=C&&C.Plugins;
+ if(C&&C.isNativePlatform&&C.isNativePlatform()&&P&&P.Filesystem&&P.Share){
+  const b64=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(",")[1]);f.readAsDataURL(blob)});
+  const w=await P.Filesystem.writeFile({path:name,data:b64,directory:"CACHE"});
+  await P.Share.share({title:name,url:w.uri,dialogTitle:"Save or share"});
+ }else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+}
+const rs=n=>"Rs. "+Math.round(n).toLocaleString("en-IN");
+function slip(id){
+ if(!window.jspdf)return alert("PDF library not loaded. Check internet and reopen the app.");
+ const w=W(id),mon=$("mon").value,c=calc(w,mon),doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+ const L=15,R=195;let y=20;const T=(t,x,yy,o)=>doc.text(String(t),x,yy,o),B=()=>doc.setFont("helvetica","bold"),N=()=>doc.setFont("helvetica","normal");
+ const row=(a,b)=>{T(a,L,y);T(b,R,y,{align:"right"});y+=6};
+ const chk=()=>{if(y>270){doc.addPage();y=20}};
+ B();doc.setFontSize(18);T(S.shop||"Welding Shop",L,y);y+=7;
+ doc.setFontSize(12);T("Salary Slip - "+new Date(mon+"-01").toLocaleString("en-IN",{month:"long",year:"numeric"}),L,y);y+=4;
+ doc.line(L,y,R,y);y+=8;N();doc.setFontSize(11);
+ row("Worker",w.name);row("Daily wage",rs(w.wage));row("Normal hours per day",w.hrs+" hrs");row("Overtime rate","x"+w.ot);
+ row("Days worked",c.days);row("Total hours",c.tot.toFixed(2));row("Overtime hours",c.ot.toFixed(2));y+=3;
+ B();T("Attendance log",L,y);y+=6;doc.setFontSize(10);T("Date",L,y);T("IN",75,y);T("OUT",105,y);T("Hours",R,y,{align:"right"});y+=2;doc.line(L,y,R,y);y+=5;N();
+ S.logs.filter(l=>l.wid===id&&l.out&&dkey(l.in).startsWith(mon)).sort((a,b)=>a.in-b.in).forEach(l=>{chk();T(dkey(l.in),L,y);T(tm(l.in),75,y);T(tm(l.out),105,y);T(hrs(l).toFixed(2),R,y,{align:"right"});y+=5});
+ y+=4;chk();doc.setFontSize(11);doc.line(L,y,R,y);y+=7;row("Earned",rs(c.pay));
+ S.adv.filter(a=>a.wid===id&&a.date.startsWith(mon)).forEach(a=>{chk();row("Advance "+a.date+(a.note?" ("+a.note+")":""),"- "+rs(a.amt))});
+ chk();doc.line(L,y,R,y);y+=7;B();doc.setFontSize(13);row("Net payable",rs(c.net));
+ y=Math.max(y+25,250);chk();N();doc.setFontSize(10);doc.line(L,y,L+60,y);doc.line(R-60,y,R,y);T("Owner signature",L,y+5);T("Worker signature",R-60,y+5);
+ saveFile(doc.output("blob"),"slip-"+w.name.replace(/\s+/g,"_")+"-"+mon+".pdf");
+}
+$("exp").onclick=()=>dl(new Blob([JSON.stringify(S)],{type:"application/json"}),"attendance-backup-"+dkey(Date.now())+".json");
+$("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;S=JSON.parse(await f.text());await save();render();alert("Backup restored")};
+/* ---------- render ---------- */
+function render(){
+ if(!$("mon").value)$("mon").value=dkey(Date.now()).slice(0,7);
+ const td=dkey(Date.now());
+ $("today").innerHTML=S.logs.filter(l=>dkey(l.in)===td).map(l=>`<div class="row"><span><img class="p" src="${l.pin}">${l.pout?`<img class="p" src="${l.pout}">`:""} ${W(l.wid)?.name||"?"}</span><span class="mut">${tm(l.in)} → ${l.out?tm(l.out)+" ("+hrs(l).toFixed(1)+"h)":'<span class="hot">working</span>'}</span></div>`).join("")||'<p class="mut">No attendance yet today.</p>';
+ $("wl").innerHTML=S.workers.map(w=>`<div class="row"><span><img class="p" src="${w.face||""}">${w.name}${(w.desc||[]).length?"":' <span class="bad">(no face yet)</span>'}<br><span class="mut">${money(w.wage)}/day · ${w.hrs}h · OT x${w.ot}</span></span><span><button class="s" onclick="enrol('${w.id}')">Face</button> <button class="d" onclick="delW('${w.id}')">Remove</button></span></div>`).join("")||'<p class="mut">No workers added yet.</p>';
+ if(document.activeElement!==$("shop"))$("shop").value=S.shop||"";
+ $("as").innerHTML=S.workers.map(w=>`<option value="${w.id}">${w.name}</option>`).join("");
+ const R=rows();
+ $("tb").innerHTML="<tr><th>Name</th><th>Days</th><th>Hours</th><th>Earned</th><th>Adv.</th><th>Net</th><th></th></tr>"+R.map(r=>`<tr><td>${r.w.name}</td><td>${r.days}</td><td>${r.tot.toFixed(1)}</td><td>${money(r.pay)}</td><td class="bad">${money(r.adv)}</td><td class="ok"><b>${money(r.net)}</b></td><td><button class="s" onclick="slip('${r.w.id}')">PDF</button></td></tr>`).join("");
+ const mon=$("mon").value;
+ $("pf").innerHTML=S.logs.filter(l=>dkey(l.in).startsWith(mon)).sort((a,b)=>b.in-a.in).slice(0,60).map(l=>`<div class="row"><span><img class="p" src="${l.pin}">${l.pout?`<img class="p" src="${l.pout}">`:""} ${W(l.wid)?.name||"?"}</span><span class="mut">${dkey(l.in)} ${tm(l.in)}–${l.out?tm(l.out):"…"}</span></div>`).join("");
+}
+init();
+</script>
+</body>
+</html>

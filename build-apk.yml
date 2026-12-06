@@ -15,6 +15,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Use root index.html as the app
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          grep -o 'class="mut">v[0-9]*' www/index.html || true
       - run: npm install
       - run: npx cap add android
       - name: App icon
@@ -28,5 +33,5 @@ jobs:
         run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: attendance-register-apk
+          name: attendance-register-apk-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
