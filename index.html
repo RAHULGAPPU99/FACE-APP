@@ -52,10 +52,13 @@ header button{background:none;border:1px solid var(--line);color:var(--tx);borde
 <section id="wk" class="hide">
  <div class="card">
   <b>Add new worker</b><br>
+  <video id="v2" autoplay playsinline muted></video>
+  <p class="mut">Worker should look straight at the camera while saving.</p>
   <label>Name</label><input id="wn">
   <label>Daily wage (₹)</label><input id="ww" type="number" inputmode="numeric">
   <label>Normal hours per day</label><input id="wh" type="number" value="8">
   <label>Overtime rate (1.5 = 1.5x hourly rate)</label><input id="wo" type="number" step="0.1" value="1">
+  <label><input type="checkbox" id="wskip" style="width:auto;margin-right:8px">Save without face for now (add it later with the Face button)</label><br><br>
   <button class="b" id="addw">Capture face and save</button>
   <div id="wmsg" class="msg hide"></div>
  </div>
@@ -134,29 +137,50 @@ document.addEventListener("click",()=>{if(unlocked)touch()});
 $("saveshop").onclick=async()=>{S.shop=$("shop").value.trim();await save();alert("Saved")};
 $("chpin").onclick=async()=>{const p=prompt("New 4-digit PIN");if(p===null)return;if(!/^\d{4}$/.test(p))return alert("PIN must be 4 digits");pinHash=await sha(p);await kv("set","pin",pinHash);alert("PIN changed")};
 /* ---------- camera + face ---------- */
-async function init(){
+async function loadModels(){
+ if(ready)return;
+ if(typeof faceapi==="undefined"){$("st").textContent="Face library not loaded. Check internet and reopen the app.";return}
  try{
-  $("v").srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640}});
- }catch(e){$("st").textContent="Please allow camera access (HTTPS link required).";}
- try{
+  $("st").textContent="Loading face models...";
+  try{await faceapi.tf.setBackend("webgl")}catch(e){await faceapi.tf.setBackend("cpu")}
+  await faceapi.tf.ready();
   await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODEL),faceapi.nets.faceLandmark68Net.loadFromUri(MODEL),faceapi.nets.faceRecognitionNet.loadFromUri(MODEL)]);
   ready=true;$("st").textContent="Ready. Stand in front of the camera.";
- }catch(e){$("st").textContent="Face models failed to load. Check your internet."}
+ }catch(e){$("st").textContent="Face models failed to load: "+(e.message||e)+". Check internet."}
+}
+async function init(){
  S=(await kv("get","state"))||S;pinHash=(await kv("get","pin"))||null;render();
+ try{
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640}});
+  $("v").srcObject=st;$("v2").srcObject=st;
+ }catch(e){$("st").textContent="Please allow camera access (HTTPS link required)."}
+ await loadModels();
 }
+const cam=()=>$("wk").classList.contains("hide")?$("v"):$("v2");
 async function scan(){
- if(!ready)return null;
- const r=await faceapi.detectSingleFace($("v"),new faceapi.TinyFaceDetectorOptions({inputSize:320,scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptor();
- return r||null;
+ const v=cam();
+ if(!ready||v.readyState<2||!v.videoWidth)return null;
+ try{
+  const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.4})).withFaceLandmarks().withFaceDescriptor();
+  return r||null;
+ }catch(e){return null}
 }
-function snap(){const c=document.createElement("canvas");c.width=160;c.height=120;c.getContext("2d").drawImage($("v"),0,0,160,120);return c.toDataURL("image/jpeg",.6)}
+function snap(){const c=document.createElement("canvas");c.width=160;c.height=120;c.getContext("2d").drawImage(cam(),0,0,160,120);return c.toDataURL("image/jpeg",.6)}
+async function capture(){
+ if(!ready)await loadModels();
+ if(!ready)return null;
+ const ds=[];
+ for(let i=0;i<4;i++){const r=await scan();if(r)ds.push(Array.from(r.descriptor));await new Promise(x=>setTimeout(x,400))}
+ return ds.length>=2?{ds,face:snap()}:null;
+}
 function match(desc){
  let best=null,bd=9;
- S.workers.forEach(w=>w.desc.forEach(d=>{const x=faceapi.euclideanDistance(desc,new Float32Array(d));if(x<bd){bd=x;best=w}}));
+ S.workers.forEach(w=>(w.desc||[]).forEach(d=>{const x=faceapi.euclideanDistance(desc,new Float32Array(d));if(x<bd){bd=x;best=w}}));
  return bd<0.5?best:null;
 }
 $("mark").onclick=async()=>{
  if(!S.workers.length)return $("st").textContent="Add a worker in the Workers tab first.";
+ if(!ready){await loadModels();if(!ready)return}
  $("st").textContent="Scanning...";
  const r=await scan(); if(!r)return $("st").textContent="No face detected. Face the camera in good light and try again.";
  const w=match(r.descriptor); if(!w)return $("st").textContent="Face not recognised. Please try again.";
@@ -168,16 +192,27 @@ $("mark").onclick=async()=>{
  await save();render();
 };
 /* ---------- workers ---------- */
-$("addw").onclick=async()=>{
- const n=$("wn").value.trim(),wg=+$("ww").value; if(!n||!wg)return wmsg("Enter name and daily wage.");
- if(!ready)return wmsg("Face models are still loading.");
- wmsg("Capturing face... look straight at the camera");
- const ds=[];for(let i=0;i<3;i++){const r=await scan();if(r)ds.push(Array.from(r.descriptor));await new Promise(s=>setTimeout(s,500))}
- if(ds.length<2)return wmsg("Face not captured clearly. Open the Attendance tab, check the camera and try again.");
- S.workers.push({id:uid(),name:n,wage:wg,hrs:+$("wh").value||8,ot:+$("wo").value||1,desc:ds,face:snap()});
- await save();["wn","ww"].forEach(i=>$(i).value="");wmsg("Saved ✔ (The camera runs on the Attendance tab, so allow it there first)");render();
-};
 const wmsg=t=>{$("wmsg").classList.remove("hide");$("wmsg").textContent=t};
+$("addw").onclick=async()=>{
+ try{
+  const n=$("wn").value.trim(),wg=+$("ww").value;if(!n||!wg)return wmsg("Enter name and daily wage.");
+  let f=null;
+  if(!$("wskip").checked){
+   wmsg("Capturing face... look straight at the camera");f=await capture();
+   if(!f)return wmsg("Face not captured. Make sure the preview shows your face in good light, then try again. Or tick 'Save without face' and add it later.");
+  }
+  S.workers.push({id:uid(),name:n,wage:wg,hrs:+$("wh").value||8,ot:+$("wo").value||1,desc:f?f.ds:[],face:f?f.face:""});
+  await save();["wn","ww"].forEach(i=>$(i).value="");$("wskip").checked=false;wmsg("Saved ✔");render();
+ }catch(e){wmsg("Error: "+(e.message||e))}
+};
+async function enrol(id){
+ try{
+  const w=W(id);wmsg("Capturing face for "+w.name+"... look straight at the camera");
+  window.scrollTo(0,0);const f=await capture();
+  if(!f)return wmsg("Face not captured. Try again in good light.");
+  w.desc=f.ds;w.face=f.face;await save();wmsg("Face saved for "+w.name+" ✔");render();
+ }catch(e){wmsg("Error: "+(e.message||e))}
+}
 async function delW(id){if(!confirm("Delete this worker? Their attendance and advances will be deleted too."))return;S.workers=S.workers.filter(w=>w.id!==id);S.logs=S.logs.filter(l=>l.wid!==id);S.adv=S.adv.filter(a=>a.wid!==id);await save();render()}
 /* ---------- salary ---------- */
 function calc(w,mon){
@@ -228,7 +263,7 @@ function render(){
  if(!$("mon").value)$("mon").value=dkey(Date.now()).slice(0,7);
  const td=dkey(Date.now());
  $("today").innerHTML=S.logs.filter(l=>dkey(l.in)===td).map(l=>`<div class="row"><span><img class="p" src="${l.pin}">${l.pout?`<img class="p" src="${l.pout}">`:""} ${W(l.wid)?.name||"?"}</span><span class="mut">${tm(l.in)} → ${l.out?tm(l.out)+" ("+hrs(l).toFixed(1)+"h)":'<span class="hot">working</span>'}</span></div>`).join("")||'<p class="mut">No attendance yet today.</p>';
- $("wl").innerHTML=S.workers.map(w=>`<div class="row"><span><img class="p" src="${w.face}">${w.name}<br><span class="mut">${money(w.wage)}/day · ${w.hrs}h · OT x${w.ot}</span></span><button class="d" onclick="delW('${w.id}')">Remove</button></div>`).join("")||'<p class="mut">No workers added yet.</p>';
+ $("wl").innerHTML=S.workers.map(w=>`<div class="row"><span><img class="p" src="${w.face||""}">${w.name}${(w.desc||[]).length?"":' <span class="bad">(no face yet)</span>'}<br><span class="mut">${money(w.wage)}/day · ${w.hrs}h · OT x${w.ot}</span></span><span><button class="s" onclick="enrol('${w.id}')">Face</button> <button class="d" onclick="delW('${w.id}')">Remove</button></span></div>`).join("")||'<p class="mut">No workers added yet.</p>';
  if(document.activeElement!==$("shop"))$("shop").value=S.shop||"";
  $("as").innerHTML=S.workers.map(w=>`<option value="${w.id}">${w.name}</option>`).join("");
  const R=rows();
